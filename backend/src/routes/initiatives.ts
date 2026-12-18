@@ -8,7 +8,7 @@ import {
 } from "../controllers/initiatives";
 import { authenticateAdmin } from "../middleware/auth";
 import { validate } from "../middleware/validate";
-import { initiativeSchema } from "../types/validation";
+import { initiativeSchema, initiativeUpdateSchema } from "../types/validation";
 
 const router = Router();
 
@@ -23,7 +23,7 @@ router.post(
   validate(initiativeSchema),
   createInitiative
 );
-router.put("/:id", authenticateAdmin, updateInitiative);
+router.put("/:id", authenticateAdmin, validate(initiativeUpdateSchema), updateInitiative);
 router.delete("/:id", authenticateAdmin, deleteInitiative);
 
 export default router;

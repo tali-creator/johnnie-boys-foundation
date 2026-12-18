@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Image from "next/image";
 import { Upload, X, Loader2 } from "lucide-react";
 import { useAdminFetch } from "@/lib/admin-auth";
 
@@ -22,13 +23,10 @@ export function ImageUpload({ value, onChange, label, className = "" }: ImageUpl
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("folder", "jbf");
 
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-      const token = document.cookie.split("; ").find((c) => c.startsWith("jbf_admin_token="))?.split("=")[1];
-
-      const res = await fetch(`${API_URL}/api/admin/upload`, {
+      const res = await fetcher("/api/admin/upload", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
@@ -36,12 +34,13 @@ export function ImageUpload({ value, onChange, label, className = "" }: ImageUpl
         const data = await res.json();
         onChange(data.url);
       } else {
-        alert("Upload failed");
+        alert("Upload failed. Please try again.");
       }
     } catch {
-      alert("Upload failed");
+      alert("Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
     }
-    setUploading(false);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -54,6 +53,7 @@ export function ImageUpload({ value, onChange, label, className = "" }: ImageUpl
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) upload(file);
+    e.target.value = "";
   };
 
   return (
@@ -62,8 +62,16 @@ export function ImageUpload({ value, onChange, label, className = "" }: ImageUpl
 
       {value ? (
         <div className="relative overflow-hidden rounded-lg border border-border">
-          <img src={value} alt="Uploaded" className="h-40 w-full object-cover" />
+          <Image
+            src={value}
+            alt="Uploaded"
+            width={800}
+            height={400}
+            className="h-40 w-full object-cover"
+            unoptimized
+          />
           <button
+            type="button"
             onClick={() => onChange("")}
             className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
           >

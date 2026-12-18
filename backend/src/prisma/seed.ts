@@ -1,10 +1,10 @@
 import { PrismaClient } from "@prisma/client";
-import crypto from "crypto";
+import bcrypt from "bcrypt";
 
 const prisma = new PrismaClient();
 
-function hashPassword(password: string): string {
-  return crypto.createHash("sha256").update(password).digest("hex");
+async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 12);
 }
 
 async function main() {
@@ -19,7 +19,7 @@ async function main() {
     update: {},
     create: {
       email: adminEmail,
-      password: hashPassword(adminPassword),
+      password: await hashPassword(adminPassword),
       name: "Super Admin",
       role: "admin",
     },
@@ -470,11 +470,14 @@ async function main() {
     },
   ];
 
-  for (const initiative of initiatives) {
+  for (const { content, ...initiative } of initiatives) {
     await prisma.initiative.upsert({
       where: { slug: initiative.slug },
+      // On update: preserve whatever content is already in the DB (admin edits).
+      // Only overwrite metadata fields (name, tagline, status, stats, etc.).
       update: initiative,
-      create: initiative,
+      // On create: use the full seed content as the initial value.
+      create: { ...initiative, content },
     });
   }
   console.log("✅ Initiatives seeded");

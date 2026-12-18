@@ -17,6 +17,17 @@ interface EmailOptions {
   replyTo?: string;
 }
 
+/** Escape user-supplied strings before inserting into HTML */
+function esc(str: string | undefined | null): string {
+  if (!str) return "";
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 export async function sendEmail(options: EmailOptions): Promise<void> {
   try {
     await transporter.sendMail({
@@ -29,6 +40,8 @@ export async function sendEmail(options: EmailOptions): Promise<void> {
     console.log(`📧 Email sent to ${options.to}`);
   } catch (error) {
     console.error("❌ Email send failed:", error);
+    // Re-throw so callers can decide whether to surface the failure
+    throw error;
   }
 }
 
@@ -60,13 +73,13 @@ export function contactNotificationEmail(data: {
           <h2>New Contact Submission</h2>
         </div>
         <div class="content">
-          <div class="field"><span class="label">Name:</span> ${data.name}</div>
-          <div class="field"><span class="label">Email:</span> ${data.email}</div>
-          ${data.phone ? `<div class="field"><span class="label">Phone:</span> ${data.phone}</div>` : ""}
-          <div class="field"><span class="label">Inquiry Type:</span> ${data.inquiryType}</div>
-          <div class="field"><span class="label">Subject:</span> ${data.subject}</div>
+          <div class="field"><span class="label">Name:</span> ${esc(data.name)}</div>
+          <div class="field"><span class="label">Email:</span> ${esc(data.email)}</div>
+          ${data.phone ? `<div class="field"><span class="label">Phone:</span> ${esc(data.phone)}</div>` : ""}
+          <div class="field"><span class="label">Inquiry Type:</span> ${esc(data.inquiryType)}</div>
+          <div class="field"><span class="label">Subject:</span> ${esc(data.subject)}</div>
           <div class="field"><span class="label">Message:</span></div>
-          <p>${data.message}</p>
+          <p style="white-space: pre-wrap;">${esc(data.message)}</p>
         </div>
         <div class="footer">Johnnie Boy's Foundation — Contact Form</div>
       </div>
@@ -94,7 +107,7 @@ export function autoReplyEmail(name: string): string {
           <h2>Thank You for Reaching Out</h2>
         </div>
         <div class="content">
-          <p>Dear ${name},</p>
+          <p>Dear ${esc(name)},</p>
           <p>Thank you for contacting Johnnie Boy's Foundation. We have received your message and will get back to you within 24 hours.</p>
           <p>In the meantime, feel free to learn more about our work at <a href="https://johnnieboysfoundation.org">our website</a>.</p>
           <p>Warm regards,<br/>The Johnnie Boy's Foundation Team</p>

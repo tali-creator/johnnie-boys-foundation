@@ -56,7 +56,7 @@ export const teamMemberSchema = z.object({
   shortBio: z.string().min(10),
   fullBio: z.string().min(20),
   email: z.string().email(),
-  photoUrl: z.string().url().optional(),
+  photoUrl: z.string().url().optional().nullable(),
   socialLinks: z
     .object({
       instagram: z.string().url().optional(),
@@ -71,7 +71,7 @@ export const teamMemberSchema = z.object({
 export const trusteeSchema = z.object({
   name: z.string().min(2),
   role: z.string().min(2),
-  photoUrl: z.string().url().optional(),
+  photoUrl: z.string().url().optional().nullable(),
   order: z.number().int().default(0),
 });
 
@@ -90,12 +90,29 @@ export const initiativeSchema = z.object({
   tagline: z.string().min(2),
   summary: z.string().min(10),
   status: z.enum(["ACTIVE", "FUNDRAISING", "UPCOMING", "COMPLETED"]).default("UPCOMING"),
-  heroImage: z.string().url().optional().nullable(),
+  // Allow absolute URLs (uploaded to R2) and site-relative paths like "/hero.jpeg"
+  heroImage: z
+    .string()
+    .refine((v) => v === "" || v.startsWith("/") || /^https?:\/\//.test(v), "Must be a URL or a path starting with /")
+    .optional()
+    .nullable()
+    .transform((v) => (v === "" ? null : v)),
   stats: z.array(z.object({ label: z.string(), value: z.string() })).default([]),
   content: z.array(z.record(z.unknown())).default([]),
-  partners: z.array(z.object({ name: z.string(), logoUrl: z.string().optional().nullable() })).default([]),
+  partners: z
+    .array(
+      z.object({
+        name: z.string(),
+        logoUrl: z.string().optional().nullable(),
+        order: z.number().int().optional(),
+      })
+    )
+    .default([]),
   progressCurrent: z.number().int().nullable().optional(),
   progressGoal: z.number().int().nullable().optional(),
   progressLabel: z.string().nullable().optional(),
   order: z.number().int().default(0),
 });
+
+// For PUT: every field optional, no defaults applied (so omitted fields are left untouched)
+export const initiativeUpdateSchema = initiativeSchema.partial();

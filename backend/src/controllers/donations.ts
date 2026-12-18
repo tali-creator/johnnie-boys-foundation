@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { prisma } from "../index";
 import { getParam, getQueryParam } from "../utils/request";
+import crypto from "crypto";
 import {
   initializePayment,
   verifyPayment,
@@ -90,6 +91,27 @@ export async function handleWebhook(
   res: Response
 ): Promise<void> {
   try {
+    // Verify the request actually came from Paystack
+    // Paystack signs webhooks with your secret key (there is no separate webhook secret)
+    const secret = process.env.PAYSTACK_SECRET_KEY;
+    if (!secret) {
+      console.error("❌ PAYSTACK_SECRET_KEY not set — rejecting webhook");
+      res.status(500).json({ error: "Webhook not configured" });
+      return;
+    }
+    const rawBody =
+      (req as unknown as { rawBody?: Buffer }).rawBody ?? Buffer.from(JSON.stringify(req.body));
+    const expected = crypto.createHmac("sha512", secret).update(rawBody).digest("hex");
+    const signature = req.headers["x-paystack-signature"];
+    if (
+      typeof signature !== "string" ||
+      signature.length !== expected.length ||
+      !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+    ) {
+      res.status(401).json({ error: "Invalid signature" });
+      return;
+    }
+
     const event = req.body;
 
     if (event.event === "charge.success") {

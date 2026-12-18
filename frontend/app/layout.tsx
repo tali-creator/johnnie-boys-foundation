@@ -8,7 +8,6 @@ import './globals.css'
 export const metadata: Metadata = {
   title: "Johnnie Boy's Foundation | Guiding Boys to Greatness",
   description: 'Empowering boys and young men through education, mentorship, skills training, and well-being support in northern Nigeria.',
-  generator: 'v0.app',
   icons: {
     icon: '/icon.svg',
     apple: '/apple-icon.png',

@@ -127,26 +127,26 @@ export async function analyticsTimeline(
     const now = new Date();
     const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 
-    const views = await prisma.pageView.findMany({
+    // Group at the DB level using groupBy on truncated date string
+    const views = await prisma.pageView.groupBy({
+      by: ["createdAt"],
+      _count: { id: true },
       where: { createdAt: { gte: start } },
-      select: { createdAt: true },
-      orderBy: { createdAt: "asc" },
     });
 
-    // Group by date
-    const daily: Record<string, { date: string; views: number }> = {};
+    // Build a zero-filled map for every day in range
+    const daily: Record<string, number> = {};
     for (let i = 0; i < days; i++) {
       const d = new Date(start.getTime() + i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().split("T")[0];
-      daily[key] = { date: key, views: 0 };
+      daily[d.toISOString().split("T")[0]] = 0;
     }
 
     for (const v of views) {
       const key = v.createdAt.toISOString().split("T")[0];
-      if (daily[key]) daily[key].views++;
+      if (key in daily) daily[key] += v._count.id;
     }
 
-    res.json(Object.values(daily));
+    res.json(Object.entries(daily).map(([date, count]) => ({ date, views: count })));
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch timeline" });
   }

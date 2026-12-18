@@ -37,7 +37,12 @@ export default function AdminTrusteesPage() {
     const method = data.id ? "PUT" : "POST";
     const url = data.id ? `/api/admin/trustees/${data.id}` : "/api/admin/trustees";
     const res = await fetcher(url, { method, body: JSON.stringify(data) });
-    if (res.ok) {
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error ? `${err.error}${err.details ? "\n" + err.details.map((d: { field: string; message: string }) => `${d.field}: ${d.message}`).join("\n") : ""}` : `Save failed (${res.status})`);
+      return;
+    }
+    {
       const saved = await res.json();
       setTrustees((prev) => {
         const idx = prev.findIndex((t) => t.id === saved.id);
@@ -52,6 +57,7 @@ export default function AdminTrusteesPage() {
     if (!confirm("Delete this trustee?")) return;
     const res = await fetcher(`/api/admin/trustees/${id}`, { method: "DELETE" });
     if (res.ok) setTrustees((prev) => prev.filter((t) => t.id !== id));
+    else alert("Failed to delete trustee.");
   };
 
   return (

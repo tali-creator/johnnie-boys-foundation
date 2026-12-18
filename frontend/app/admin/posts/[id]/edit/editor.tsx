@@ -257,11 +257,19 @@ export default function EditPostPage({ postId }: { postId: string }) {
     try {
       const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
       const token = document.cookie.split("; ").find((c) => c.startsWith("jbf_admin_token="))?.split("=")[1];
-      await fetch(`${API_URL}/api/admin/posts/${postId}`, {
+      const res = await fetch(`${API_URL}/api/admin/posts/${postId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ title, description, category, coverImage, author, content: blocks }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const details = Array.isArray(err.details)
+          ? "\n" + err.details.map((d: { field: string; message: string }) => `${d.field}: ${d.message}`).join("\n")
+          : "";
+        alert(`${err.error || `Save failed (${res.status})`}${details}`);
+        return;
+      }
       alert("Post updated!");
       router.push("/admin/posts");
     } catch {

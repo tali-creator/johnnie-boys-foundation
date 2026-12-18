@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import jsCookie from "js-cookie";
 import { useRouter, usePathname } from "next/navigation";
 
@@ -110,11 +110,15 @@ export function useAdminFetch() {
   const { token } = useAuth();
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-  const fetcher = async (path: string, options?: RequestInit) => {
+  const fetcher = useCallback(async (path: string, options?: RequestInit) => {
+    // Don't set Content-Type for FormData — the browser sets it automatically
+    // with the correct multipart boundary.
+    const isFormData = options?.body instanceof FormData;
+
     const res = await fetch(`${API_URL}${path}`, {
       ...options,
       headers: {
-        "Content-Type": "application/json",
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
         Authorization: `Bearer ${token}`,
         ...options?.headers,
       },
@@ -125,7 +129,7 @@ export function useAdminFetch() {
       throw new Error("Unauthorized");
     }
     return res;
-  };
+  }, [token, API_URL]);
 
   return fetcher;
 }
