@@ -40,7 +40,7 @@ export async function getTeamMember(req: Request, res: Response): Promise<void> 
 
 export async function createTeamMember(req: Request, res: Response): Promise<void> {
   try {
-    const member = await prisma.teamMember.create({ data: req.body });
+    const member = await prisma.teamMember.create({ data: res.locals.validated });
     res.status(201).json(member);
   } catch (error) {
     handlePrismaError(error, res, "Failed to create team member");
@@ -50,7 +50,7 @@ export async function createTeamMember(req: Request, res: Response): Promise<voi
 export async function updateTeamMember(req: Request, res: Response): Promise<void> {
   try {
     const id = getParam(req, "id");
-    const member = await prisma.teamMember.update({ where: { id }, data: req.body });
+    const member = await prisma.teamMember.update({ where: { id }, data: res.locals.validated });
     res.json(member);
   } catch (error) {
     handlePrismaError(error, res, "Failed to update team member");

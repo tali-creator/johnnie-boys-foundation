@@ -44,7 +44,7 @@ export const postSchema = z.object({
   description: z.string().min(10),
   category: z.enum(["EVENT", "PROGRAM", "ACTIVITY", "NEWS", "MILESTONE"]),
   coverImage: z.string().url(),
-  youtubeId: z.string().optional(),
+  youtubeId: z.string().optional().nullable(),
   author: z.string().default("Johnnie Boy's Foundation"),
   content: z.array(z.record(z.unknown())),
   publishedAt: z.string().datetime().optional(),
@@ -64,7 +64,9 @@ export const teamMemberSchema = z.object({
       twitter: z.string().url().optional(),
       linkedin: z.string().url().optional(),
     })
-    .optional(),
+    .optional()
+    .nullable(),
+  isActive: z.boolean().optional(),
   order: z.number().int().default(0),
 });
 
@@ -81,6 +83,14 @@ export const programSchema = z.object({
   badge: z.string().min(2),
   imageUrl: z.string().url(),
   fullCopy: z.string().min(20),
+  // Empty slug → auto-generated from title on create, left unchanged on update
+  slug: z
+    .union([
+      z.literal("").transform(() => undefined),
+      z.string().min(2).regex(/^[a-z0-9-]+$/, "Slug must be lowercase alphanumeric with hyphens"),
+    ])
+    .optional(),
+  isActive: z.boolean().optional(),
   order: z.number().int().default(0),
 });
 
@@ -116,3 +126,23 @@ export const initiativeSchema = z.object({
 
 // For PUT: every field optional, no defaults applied (so omitted fields are left untouched)
 export const initiativeUpdateSchema = initiativeSchema.partial();
+
+// ─── Update (PUT) schemas: all fields optional, no defaults applied ──────────
+export const postUpdateSchema = postSchema.partial();
+export const programUpdateSchema = programSchema.partial();
+export const teamMemberUpdateSchema = teamMemberSchema.partial();
+export const trusteeUpdateSchema = trusteeSchema.partial();
+
+export const statusUpdateSchema = z.object({
+  status: z.enum(["NEW", "READ", "RESPONDED"]),
+});
+
+export const settingsSchema = z.record(
+  z.string().min(1).max(100),
+  z.string().max(10_000)
+);
+
+export const trackSchema = z.object({
+  path: z.string().min(1).max(500),
+  referrer: z.string().max(2000).optional().nullable(),
+});

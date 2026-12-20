@@ -9,7 +9,7 @@ export async function submitVolunteer(
 ): Promise<void> {
   try {
     const application = await prisma.volunteerApplication.create({
-      data: req.body,
+      data: res.locals.validated,
     });
 
     res.status(201).json({
@@ -50,7 +50,7 @@ export async function updateVolunteerStatus(
     const id = getParam(req, "id");
     const application = await prisma.volunteerApplication.update({
       where: { id },
-      data: { status: req.body.status as SubmissionStatus },
+      data: { status: res.locals.validated.status as SubmissionStatus },
     });
     res.json(application);
   } catch (error) {

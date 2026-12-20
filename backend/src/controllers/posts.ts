@@ -60,7 +60,7 @@ export async function getPostById(req: Request, res: Response): Promise<void> {
 
 export async function createPost(req: Request, res: Response): Promise<void> {
   try {
-    const { title, ...data } = req.body;
+    const { title, ...data } = res.locals.validated;
     const slug = title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -75,7 +75,7 @@ export async function createPost(req: Request, res: Response): Promise<void> {
 export async function updatePost(req: Request, res: Response): Promise<void> {
   try {
     const id = getParam(req, "id");
-    const post = await prisma.post.update({ where: { id }, data: req.body });
+    const post = await prisma.post.update({ where: { id }, data: res.locals.validated });
     res.json(post);
   } catch (error) {
     handlePrismaError(error, res, "Failed to update post");

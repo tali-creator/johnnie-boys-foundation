@@ -40,11 +40,13 @@ export async function getProgramBySlug(req: Request, res: Response): Promise<voi
 
 export async function createProgram(req: Request, res: Response): Promise<void> {
   try {
-    const { title, ...data } = req.body;
-    const slug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    const { title, slug: providedSlug, ...data } = res.locals.validated;
+    const slug =
+      providedSlug ||
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
     const program = await prisma.program.create({ data: { ...data, title, slug } });
     res.status(201).json(program);
   } catch (error) {
@@ -55,7 +57,7 @@ export async function createProgram(req: Request, res: Response): Promise<void> 
 export async function updateProgram(req: Request, res: Response): Promise<void> {
   try {
     const id = getParam(req, "id");
-    const program = await prisma.program.update({ where: { id }, data: req.body });
+    const program = await prisma.program.update({ where: { id }, data: res.locals.validated });
     res.json(program);
   } catch (error) {
     handlePrismaError(error, res, "Failed to update program");

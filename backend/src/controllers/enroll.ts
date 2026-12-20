@@ -9,7 +9,7 @@ export async function submitEnrollment(
 ): Promise<void> {
   try {
     const enrollment = await prisma.enrollmentRequest.create({
-      data: req.body,
+      data: res.locals.validated,
     });
 
     res.status(201).json({
@@ -50,7 +50,7 @@ export async function updateEnrollmentStatus(
     const id = getParam(req, "id");
     const enrollment = await prisma.enrollmentRequest.update({
       where: { id },
-      data: { status: req.body.status as SubmissionStatus },
+      data: { status: res.locals.validated.status as SubmissionStatus },
     });
     res.json(enrollment);
   } catch (error) {

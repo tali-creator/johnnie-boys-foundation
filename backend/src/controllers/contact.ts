@@ -72,7 +72,7 @@ export async function updateSubmissionStatus(
     const id = getParam(req, "id");
     const submission = await prisma.contactSubmission.update({
       where: { id },
-      data: { status: req.body.status as SubmissionStatus },
+      data: { status: res.locals.validated.status as SubmissionStatus },
     });
     res.json(submission);
   } catch (error) {

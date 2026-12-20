@@ -17,7 +17,7 @@ export async function listTrustees(req: Request, res: Response): Promise<void> {
 
 export async function createTrustee(req: Request, res: Response): Promise<void> {
   try {
-    const trustee = await prisma.trustee.create({ data: req.body });
+    const trustee = await prisma.trustee.create({ data: res.locals.validated });
     res.status(201).json(trustee);
   } catch (error) {
     handlePrismaError(error, res, "Failed to create trustee");
@@ -27,7 +27,7 @@ export async function createTrustee(req: Request, res: Response): Promise<void> 
 export async function updateTrustee(req: Request, res: Response): Promise<void> {
   try {
     const id = getParam(req, "id");
-    const trustee = await prisma.trustee.update({ where: { id }, data: req.body });
+    const trustee = await prisma.trustee.update({ where: { id }, data: res.locals.validated });
     res.json(trustee);
   } catch (error) {
     handlePrismaError(error, res, "Failed to update trustee");
