@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CORS Test - Johnnie Boys Foundation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .result {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        input {
+            padding: 8px;
+            margin: 5px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <h1>CORS & API Test</h1>
+    
+    <h2>Configuration</h2>
+    <div>
+        <label>Backend URL:</label>
+        <input type="text" id="backendUrl" value="https://johnnie-boys-foundation.onrender.com">
+    </div>
+    <div>
+        <label>Admin Email:</label>
+        <input type="text" id="email" value="admin@johnnieboysfoundation.org">
+    </div>
+    <div>
+        <label>Admin Password:</label>
+        <input type="password" id="password" value="admin123">
+    </div>
+    
+    <h2>Tests</h2>
+    <button onclick="testHealth()">1. Test Health Endpoint</button>
+    <div id="healthResult"></div>
+    
+    <button onclick="testCORS()">2. Test CORS Preflight</button>
+    <div id="corsResult"></div>
+    
+    <button onclick="testLogin()">3. Test Admin Login</button>
+    <div id="loginResult"></div>
+    
+    <h2>Debug Info</h2>
+    <div id="debugInfo" class="result"></div>
+
+    <script>
+        function showResult(elementId, success, message) {
+            const el = document.getElementById(elementId);
+            el.className = 'result ' + (success ? 'success' : 'error');
+            el.textContent = message;
+        }
+
+        function updateDebug() {
+            const debug = {
+                currentURL: window.location.href,
+                currentOrigin: window.location.origin,
+                userAgent: navigator.userAgent,
+                timestamp: new Date().toISOString()
+            };
+            document.getElementById('debugInfo').textContent = JSON.stringify(debug, null, 2);
+        }
+
+        async function testHealth() {
+            const backendUrl = document.getElementById('backendUrl').value;
+            try {
+                const response = await fetch(`${backendUrl}/api/health`);
+                const data = await response.json();
+                showResult('healthResult', true, 
+                    `✅ Health check passed!\n` +
+                    `Status: ${response.status}\n` +
+                    `Response: ${JSON.stringify(data, null, 2)}`
+                );
+            } catch (error) {
+                showResult('healthResult', false, 
+                    `❌ Health check failed!\n` +
+                    `Error: ${error.message}\n` +
+                    `This might indicate the backend is down or unreachable.`
+                );
+            }
+        }
+
+        async function testCORS() {
+            const backendUrl = document.getElementById('backendUrl').value;
+            try {
+                const response = await fetch(`${backendUrl}/api/admin/auth/login`, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Access-Control-Request-Method': 'POST',
+                        'Access-Control-Request-Headers': 'Content-Type'
+                    }
+                });
+                
+                const corsHeaders = {
+                    'access-control-allow-origin': response.headers.get('access-control-allow-origin'),
+                    'access-control-allow-methods': response.headers.get('access-control-allow-methods'),
+                    'access-control-allow-headers': response.headers.get('access-control-allow-headers'),
+                    'access-control-allow-credentials': response.headers.get('access-control-allow-credentials')
+                };
+                
+                showResult('corsResult', true, 
+                    `✅ CORS preflight passed!\n` +
+                    `Status: ${response.status}\n` +
+                    `CORS Headers:\n${JSON.stringify(corsHeaders, null, 2)}`
+                );
+            } catch (error) {
+                showResult('corsResult', false, 
+                    `❌ CORS preflight failed!\n` +
+                    `Error: ${error.message}\n` +
+                    `Your origin (${window.location.origin}) might not be allowed by the backend.`
+                );
+            }
+        }
+
+        async function testLogin() {
+            const backendUrl = document.getElementById('backendUrl').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            try {
+                const response = await fetch(`${backendUrl}/api/admin/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showResult('loginResult', true, 
+                        `✅ Login successful!\n` +
+                        `Status: ${response.status}\n` +
+                        `Admin: ${data.admin.name} (${data.admin.email})\n` +
+                        `Token: ${data.token.substring(0, 50)}...`
+                    );
+                } else {
+                    showResult('loginResult', false, 
+                        `❌ Login failed!\n` +
+                        `Status: ${response.status}\n` +
+                        `Error: ${JSON.stringify(data, null, 2)}`
+                    );
+                }
+            } catch (error) {
+                showResult('loginResult', false, 
+                    `❌ Login request failed!\n` +
+                    `Error: ${error.message}\n\n` +
+                    `Possible causes:\n` +
+                    `- CORS error: Backend doesn't allow your origin\n` +
+                    `- Network error: Backend is unreachable\n` +
+                    `- Browser blocked the request\n\n` +
+                    `Check the browser console (F12) for more details.`
+                );
+            }
+        }
+
+        // Update debug info on load
+        updateDebug();
+    </script>
+</body>
+</html>

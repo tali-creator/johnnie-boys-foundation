@@ -547,10 +547,10 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
           {mode === "edit" ? "Edit Initiative" : "New Initiative"}
         </h1>
 
-        {/* Two Column Layout: Preview (left, 1 part) and Form (right, 2 parts) */}
+        {/* Two Column Layout: Preview (left, 2 parts) and Form (right, 1 part) */}
         <div className="grid gap-6 lg:grid-cols-3">
-          {/* Preview - Left Side (1/3 width) */}
-          <div className="lg:col-span-1">
+          {/* Preview - Left Side (2/3 width) */}
+          <div className="lg:col-span-2">
             <div className="sticky top-8">
               <div className="rounded-xl border border-border bg-white p-6">
                 <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-muted-foreground">
@@ -682,8 +682,8 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
             </div>
           </div>
 
-          {/* Form - Right Side (2/3 width) */}
-          <div className="lg:col-span-2">
+          {/* Form - Right Side (1/3 width) */}
+          <div className="lg:col-span-1">
             <div className="rounded-xl border border-border bg-card p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
