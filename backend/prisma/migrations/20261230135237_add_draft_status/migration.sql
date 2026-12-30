@@ -1,5 +1,2 @@
--- AlterEnum
-ALTER TYPE "InitiativeStatus" ADD VALUE 'DRAFT';
-
--- AlterTable
-ALTER TABLE "Initiative" ALTER COLUMN "status" SET DEFAULT 'DRAFT';
+-- AlterEnum - Add DRAFT value (must be in separate transaction)
+ALTER TYPE "InitiativeStatus" ADD VALUE IF NOT EXISTS 'DRAFT';
