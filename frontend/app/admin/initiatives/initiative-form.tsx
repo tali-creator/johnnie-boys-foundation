@@ -918,19 +918,44 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
                               <hr className="border-t border-border" />
                             )}
                             {block.type === "image-gallery" && block.images.length > 0 && (
-                              <div className="grid grid-cols-3 gap-2">
-                                {block.images.slice(0, 6).map((img, j) => (
-                                  <div key={j} className="relative aspect-square overflow-hidden rounded-lg">
-                                    <Image
-                                      src={img.src}
-                                      alt={img.alt}
-                                      fill
-                                      sizes="200px"
-                                      className="object-cover"
-                                      unoptimized
-                                    />
+                              <div>
+                                {/* Grid layouts */}
+                                {(block.variant === "grid-2" || block.variant === "grid-3" || !block.variant) && (
+                                  <div className={`grid gap-2 ${
+                                    block.variant === "grid-2" ? "grid-cols-2" : "grid-cols-3"
+                                  }`}>
+                                    {block.images.map((img, j) => (
+                                      <div key={j} className="relative aspect-square overflow-hidden rounded-lg">
+                                        <Image
+                                          src={img.src}
+                                          alt={img.alt}
+                                          fill
+                                          sizes="200px"
+                                          className="object-cover"
+                                          unoptimized
+                                        />
+                                      </div>
+                                    ))}
                                   </div>
-                                ))}
+                                )}
+                                
+                                {/* Carousel layout - show as horizontal scroll */}
+                                {block.variant === "carousel" && (
+                                  <div className="flex gap-2 overflow-x-auto pb-2">
+                                    {block.images.map((img, j) => (
+                                      <div key={j} className="relative h-40 w-40 flex-shrink-0 overflow-hidden rounded-lg">
+                                        <Image
+                                          src={img.src}
+                                          alt={img.alt}
+                                          fill
+                                          sizes="160px"
+                                          className="object-cover"
+                                          unoptimized
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
