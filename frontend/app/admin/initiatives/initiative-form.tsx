@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -29,7 +29,7 @@ export interface InitiativeFormData {
   name: string;
   tagline: string;
   summary: string;
-  status: "ACTIVE" | "FUNDRAISING" | "UPCOMING" | "COMPLETED";
+  status: "DRAFT" | "ACTIVE" | "FUNDRAISING" | "UPCOMING" | "COMPLETED";
   heroImage: string;
   stats: { label: string; value: string }[];
   content: ContentBlock[];
@@ -537,7 +537,7 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
     name: "",
     tagline: "",
     summary: "",
-    status: "UPCOMING",
+    status: "DRAFT",
     heroImage: "",
     stats: [],
     content: [],
@@ -551,6 +551,9 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
   const [form, setForm] = useState<InitiativeFormData>(initialData || emptyForm);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(initiativeId || null);
 
   // Stats helpers
   const [statLabel, setStatLabel] = useState("");
@@ -563,6 +566,90 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // localStorage key for drafts
+  const DRAFT_KEY = `initiative-draft-${mode === "edit" ? initiativeId : "new"}`;
+
+  // Load draft from localStorage on mount
+  useEffect(() => {
+    if (mode === "create" && !initialData) {
+      const savedDraft = localStorage.getItem(DRAFT_KEY);
+      if (savedDraft) {
+        try {
+          const parsed = JSON.parse(savedDraft);
+          if (window.confirm("Found an unsaved draft. Would you like to restore it?")) {
+            setForm(parsed.data);
+            setDraftId(parsed.draftId);
+            setLastSaved(parsed.timestamp ? new Date(parsed.timestamp) : null);
+          } else {
+            localStorage.removeItem(DRAFT_KEY);
+          }
+        } catch (e) {
+          console.error("Failed to parse draft:", e);
+          localStorage.removeItem(DRAFT_KEY);
+        }
+      }
+    }
+  }, [mode, initialData, DRAFT_KEY]);
+
+  // Auto-save to localStorage every 10 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (form.name || form.tagline || form.summary) {
+        localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({
+            data: form,
+            draftId,
+            timestamp: new Date().toISOString(),
+          })
+        );
+        setLastSaved(new Date());
+      }
+    }, 10000); // 10 seconds
+
+    return () => clearInterval(interval);
+  }, [form, draftId, DRAFT_KEY]);
+
+  // Auto-save to database every 30 seconds
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      if ((form.name || form.tagline) && !saving && !autoSaving) {
+        await saveDraftToDatabase();
+      }
+    }, 30000); // 30 seconds
+
+    return () => clearInterval(interval);
+  }, [form, saving, autoSaving]);
+
+  async function saveDraftToDatabase() {
+    setAutoSaving(true);
+    try {
+      const body = {
+        ...form,
+        status: "DRAFT" as const,
+        heroImage: form.heroImage || null,
+        progressLabel: form.progressLabel || null,
+      };
+
+      const url = draftId ? `/api/admin/initiatives/${draftId}` : "/api/admin/initiatives";
+      const method = draftId ? "PUT" : "POST";
+
+      const res = await fetcher(url, { method, body: JSON.stringify(body) });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (!draftId && data.id) {
+          setDraftId(data.id);
+        }
+        setLastSaved(new Date());
+      }
+    } catch (e) {
+      console.error("Auto-save failed:", e);
+    } finally {
+      setAutoSaving(false);
+    }
+  }
 
   async function handleHeroImageUpload(file: File) {
     setUploading(true);
@@ -615,14 +702,16 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
         progressLabel: form.progressLabel || null,
       };
 
-      const url = mode === "edit" && initiativeId
+      const url = (mode === "edit" && initiativeId)
         ? `/api/admin/initiatives/${initiativeId}`
-        : "/api/admin/initiatives";
-      const method = mode === "edit" ? "PUT" : "POST";
+        : (draftId ? `/api/admin/initiatives/${draftId}` : "/api/admin/initiatives");
+      const method = (mode === "edit" || draftId) ? "PUT" : "POST";
 
       const res = await fetcher(url, { method, body: JSON.stringify(body) });
 
       if (res.ok) {
+        // Clear localStorage draft on successful save
+        localStorage.removeItem(DRAFT_KEY);
         router.push("/admin/initiatives");
       } else {
         const err = await res.json().catch(() => ({}));
@@ -644,13 +733,28 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
       <div className="mx-auto max-w-7xl px-4 py-8">
         {/* Header */}
         <div className="mb-6 flex items-center justify-between">
-          <button
-            onClick={() => router.push("/admin/initiatives")}
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft size={16} />
-            Back to Initiatives
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => router.push("/admin/initiatives")}
+              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft size={16} />
+              Back to Initiatives
+            </button>
+            
+            {/* Auto-save indicator */}
+            {autoSaving && (
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 size={12} className="animate-spin" />
+                Saving draft...
+              </span>
+            )}
+            {lastSaved && !autoSaving && (
+              <span className="text-xs text-muted-foreground">
+                Last saved: {lastSaved.toLocaleTimeString()}
+              </span>
+            )}
+          </div>
           
           <div className="flex gap-3">
             <button
@@ -665,7 +769,7 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
               className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground hover:bg-accent/90 disabled:opacity-50"
             >
               {saving && <Loader2 size={14} className="animate-spin" />}
-              {mode === "edit" ? "Update" : "Create"}
+              {mode === "edit" ? "Update" : "Publish"}
             </button>
           </div>
         </div>
@@ -702,6 +806,7 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
                 <div className="space-y-4">
                   {form.status && (
                     <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
+                      form.status === "DRAFT" ? "bg-gray-100 text-gray-500" :
                       form.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" :
                       form.status === "FUNDRAISING" ? "bg-amber-100 text-amber-700" :
                       form.status === "UPCOMING" ? "bg-blue-100 text-blue-700" :
@@ -1036,6 +1141,7 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value as InitiativeFormData["status"] })}
               >
+                <option value="DRAFT">Draft</option>
                 <option value="ACTIVE">Active</option>
                 <option value="FUNDRAISING">Fundraising</option>
                 <option value="UPCOMING">Upcoming</option>

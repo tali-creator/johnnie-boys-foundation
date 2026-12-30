@@ -40,6 +40,7 @@ enum PaymentStatus {
 }
 
 enum InitiativeStatus {
+  DRAFT
   ACTIVE
   FUNDRAISING
   UPCOMING
@@ -130,7 +131,7 @@ model Initiative {
   name            String
   tagline         String
   summary         String
-  status          InitiativeStatus @default(UPCOMING)
+  status          InitiativeStatus @default(DRAFT)
   heroImage       String?
   stats           Json             @default("[]") // { label: string, value: string }[]
   content         Json             @default("[]") // ContentBlock[]

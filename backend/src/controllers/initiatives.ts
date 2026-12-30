@@ -6,7 +6,11 @@ import { Prisma } from "@prisma/client";
 
 export async function listInitiatives(req: Request, res: Response): Promise<void> {
   try {
+    // Filter out DRAFT initiatives for public API
     const initiatives = await prisma.initiative.findMany({
+      where: {
+        status: { not: "DRAFT" },
+      },
       orderBy: { order: "asc" },
       select: {
         id: true,
@@ -36,6 +40,11 @@ export async function getInitiativeBySlug(req: Request, res: Response): Promise<
     const slug = getParam(req, "slug");
     const initiative = await prisma.initiative.findUnique({ where: { slug } });
     if (!initiative) {
+      res.status(404).json({ error: "Initiative not found" });
+      return;
+    }
+    // Don't expose DRAFT initiatives to public
+    if (initiative.status === "DRAFT") {
       res.status(404).json({ error: "Initiative not found" });
       return;
     }
