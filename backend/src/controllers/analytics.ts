@@ -25,7 +25,8 @@ export async function trackPageView(
       res.cookie("jbf_session", sessionId, {
         maxAge: 30 * 60 * 1000, // 30 minutes
         httpOnly: true,
-        sameSite: "lax",
+        sameSite: "none", // Required for cross-site cookies (Vercel frontend, Render backend)
+        secure: true, // Required when sameSite is "none"
       });
     }
 
@@ -127,26 +128,26 @@ export async function analyticsTimeline(
     const now = new Date();
     const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
 
+    // Get all page views in range
     const views = await prisma.pageView.findMany({
       where: { createdAt: { gte: start } },
       select: { createdAt: true },
-      orderBy: { createdAt: "asc" },
     });
 
-    // Group by date
-    const daily: Record<string, { date: string; views: number }> = {};
+    // Build a zero-filled map for every day in range
+    const daily: Record<string, number> = {};
     for (let i = 0; i < days; i++) {
       const d = new Date(start.getTime() + i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().split("T")[0];
-      daily[key] = { date: key, views: 0 };
+      daily[d.toISOString().split("T")[0]] = 0;
     }
 
+    // Group views by day
     for (const v of views) {
       const key = v.createdAt.toISOString().split("T")[0];
-      if (daily[key]) daily[key].views++;
+      if (key in daily) daily[key]++;
     }
 
-    res.json(Object.values(daily));
+    res.json(Object.entries(daily).map(([date, count]) => ({ date, views: count })));
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch timeline" });
   }

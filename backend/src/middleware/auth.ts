@@ -23,7 +23,7 @@ export function authenticateAdmin(
   try {
     const decoded = jwt.verify(
       token,
-      process.env.JWT_SECRET || "fallback-secret"
+      process.env.JWT_SECRET!
     ) as { id: string; email: string };
 
     req.adminId = decoded.id;

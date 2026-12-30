@@ -505,7 +505,7 @@ export default function PostEditor() {
         .find((c) => c.startsWith("jbf_admin_token="))
         ?.split("=")[1];
 
-      await fetch(`${API_URL}/api/admin/posts`, {
+      const res = await fetch(`${API_URL}/api/admin/posts`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -520,6 +520,15 @@ export default function PostEditor() {
           content: blocks,
         }),
       });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const details = Array.isArray(err.details)
+          ? "\n" + err.details.map((d: { field: string; message: string }) => `${d.field}: ${d.message}`).join("\n")
+          : "";
+        alert(`${err.error || `Save failed (${res.status})`}${details}`);
+        return;
+      }
 
       alert("Post saved!");
     } catch (error) {

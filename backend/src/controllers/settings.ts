@@ -22,15 +22,17 @@ export async function updateSettings(
   res: Response
 ): Promise<void> {
   try {
-    const updates = req.body;
+    const updates = res.locals.validated as Record<string, string>;
 
-    for (const [key, value] of Object.entries(updates)) {
-      await prisma.siteSetting.upsert({
-        where: { key },
-        update: { value: value as string },
-        create: { key, value: value as string },
-      });
-    }
+    await prisma.$transaction(
+      Object.entries(updates).map(([key, value]) =>
+        prisma.siteSetting.upsert({
+          where: { key },
+          update: { value },
+          create: { key, value },
+        })
+      )
+    );
 
     res.json({ message: "Settings updated" });
   } catch (error) {

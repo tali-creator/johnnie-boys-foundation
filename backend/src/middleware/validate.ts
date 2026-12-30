@@ -4,7 +4,9 @@ import { ZodSchema, ZodError } from "zod";
 export function validate(schema: ZodSchema) {
   return (req: Request, res: Response, next: NextFunction): void => {
     try {
-      schema.parse(req.body);
+      // Expose the parsed (defaults applied, unknown keys stripped) body so
+      // controllers can avoid passing raw req.body straight to Prisma.
+      res.locals.validated = schema.parse(req.body);
       next();
     } catch (error) {
       if (error instanceof ZodError) {

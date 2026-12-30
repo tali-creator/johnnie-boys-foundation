@@ -107,10 +107,10 @@ export function Footer() {
                   Email
                 </p>
                 <a
-                  href="mailto:info@johnnieboysfoundation.org"
+                  href="mailto:johnnieboysfoundation@gmail.com"
                   className="transition hover:text-primary-foreground"
                 >
-                  info@johnnieboysfoundation.org
+                  johnnieboysfoundation@gmail.com
                 </a>
               </li>
             </ul>

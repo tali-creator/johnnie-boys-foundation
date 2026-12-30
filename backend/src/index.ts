@@ -50,7 +50,9 @@ app.use(
       // Allow requests with no origin (mobile apps, curl, Render health checks)
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      callback(new Error(`CORS: origin ${origin} not allowed`));
+      const error = new Error(`CORS: origin ${origin} not allowed`) as Error & { statusCode?: number };
+      error.statusCode = 403;
+      callback(error);
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
@@ -59,7 +61,15 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json({ limit: "10mb" }));
+app.use(
+  express.json({
+    limit: "10mb",
+    // Keep the raw bytes so the Paystack webhook signature can be verified exactly
+    verify: (req, _res, buf) => {
+      (req as unknown as { rawBody?: Buffer }).rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 app.use(generalLimiter);
 

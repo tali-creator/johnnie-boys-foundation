@@ -25,7 +25,7 @@ export default function AdminProgramsPage() {
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
-    fetcher("/api/programs")
+    fetcher("/api/admin/programs/all")
       .then((r) => r.json())
       .then((data) => {
         setPrograms(Array.isArray(data) ? data : []);
@@ -41,7 +41,12 @@ export default function AdminProgramsPage() {
     const method = data.id ? "PUT" : "POST";
     const url = data.id ? `/api/admin/programs/${data.id}` : "/api/admin/programs";
     const res = await fetcher(url, { method, body: JSON.stringify(data) });
-    if (res.ok) {
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error ? `${err.error}${err.details ? "\n" + err.details.map((d: { field: string; message: string }) => `${d.field}: ${d.message}`).join("\n") : ""}` : `Save failed (${res.status})`);
+      return;
+    }
+    {
       const saved = await res.json();
       setPrograms((prev) => {
         const idx = prev.findIndex((p) => p.id === saved.id);
@@ -56,6 +61,7 @@ export default function AdminProgramsPage() {
     if (!confirm("Delete this program?")) return;
     const res = await fetcher(`/api/admin/programs/${id}`, { method: "DELETE" });
     if (res.ok) setPrograms((prev) => prev.filter((p) => p.id !== id));
+    else alert("Failed to delete program.");
   };
 
   return (
