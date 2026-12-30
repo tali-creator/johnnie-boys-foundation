@@ -22,7 +22,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { BlockRenderer } from "@/components/block-renderer";
 import { BLOCK_TYPES, type ContentBlock } from "@/types/blocks";
-import { GripVertical, Plus, Trash2, X, ChevronDown } from "lucide-react";
+import { GripVertical, Plus, Trash2, X, ChevronDown, ArrowLeft } from "lucide-react";
 
 function SortableBlock({
   block,
@@ -279,18 +279,35 @@ export default function EditPostPage({ postId }: { postId: string }) {
     }
   };
 
-  if (loading) return <div className="p-6"><p className="text-muted-foreground">Loading post...</p></div>;
+  if (loading) return <div className="flex min-h-screen items-center justify-center"><p className="text-muted-foreground">Loading post...</p></div>;
 
   return (
-    <div className="p-6 lg:p-8">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="font-serif text-3xl font-bold">Edit Post</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Update your post content blocks</p>
-        </div>
-        <div className="flex gap-3">
-          <button onClick={() => setPreview(!preview)} className="rounded-lg border border-border px-4 py-2 text-sm font-bold transition hover:bg-muted">{preview ? "Edit" : "Preview"}</button>
-          <button onClick={handleSave} disabled={saving} className="rounded-lg bg-accent px-6 py-2 text-sm font-bold text-accent-foreground transition hover:bg-accent/90 disabled:opacity-50">{saving ? "Saving..." : "Save Post"}</button>
+    <div className="min-h-screen bg-background p-6 lg:p-8">
+      {/* Header with Back Button */}
+      <div className="mb-6">
+        <button
+          onClick={() => router.push("/admin/posts")}
+          className="mb-4 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft size={16} />
+          Back to Posts
+        </button>
+        
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-serif text-3xl font-bold">Edit Post</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Update your post content blocks</p>
+          </div>
+          <div className="flex gap-3">
+            <button onClick={() => setPreview(!preview)} className="rounded-lg border border-border px-4 py-2 text-sm font-bold transition hover:bg-muted">{preview ? "Edit" : "Preview"}</button>
+            <button
+              onClick={() => router.push("/admin/posts")}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+            >
+              Cancel
+            </button>
+            <button onClick={handleSave} disabled={saving} className="rounded-lg bg-accent px-6 py-2 text-sm font-bold text-accent-foreground transition hover:bg-accent/90 disabled:opacity-50">{saving ? "Saving..." : "Save Post"}</button>
+          </div>
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

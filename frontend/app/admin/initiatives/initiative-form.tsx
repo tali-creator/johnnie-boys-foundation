@@ -1,0 +1,775 @@
+"use client";
+
+import { useState, useRef } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import {
+  Loader2,
+  Upload,
+  X,
+  ArrowUp,
+  ArrowDown,
+  ImageIcon,
+  Images,
+  Type,
+  AlignLeft,
+  Quote,
+  Minus,
+  ArrowLeft,
+} from "lucide-react";
+import { useAdminFetch } from "@/lib/admin-auth";
+import type { ContentBlock, ImageBlock, ImageGalleryBlock } from "@/types/blocks";
+
+const ic =
+  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
+
+export interface InitiativeFormData {
+  slug: string;
+  name: string;
+  tagline: string;
+  summary: string;
+  status: "ACTIVE" | "FUNDRAISING" | "UPCOMING" | "COMPLETED";
+  heroImage: string;
+  stats: { label: string; value: string }[];
+  content: ContentBlock[];
+  partners: { name: string; logoUrl?: string | null }[];
+  progressCurrent: number | null;
+  progressGoal: number | null;
+  progressLabel: string | null;
+  order: number;
+}
+
+interface InitiativeFormProps {
+  initialData?: InitiativeFormData;
+  initiativeId?: string;
+  mode: "create" | "edit";
+}
+
+// ─── Content Block Editor ─────────────────────────────────────────────────────
+
+function BlockEditor({
+  blocks,
+  onChange,
+  fetcher,
+}: {
+  blocks: ContentBlock[];
+  onChange: (blocks: ContentBlock[]) => void;
+  fetcher: (path: string, options?: RequestInit) => Promise<Response>;
+}) {
+  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const [uploadingGalleryIdx, setUploadingGalleryIdx] = useState<number | null>(null);
+  const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  function update(index: number, patch: Partial<ContentBlock>) {
+    const next = blocks.map((b, i) => (i === index ? { ...b, ...patch } : b));
+    onChange(next as ContentBlock[]);
+  }
+
+  function remove(index: number) {
+    onChange(blocks.filter((_, i) => i !== index));
+  }
+
+  function move(index: number, dir: -1 | 1) {
+    const next = [...blocks];
+    const swap = index + dir;
+    if (swap < 0 || swap >= next.length) return;
+    [next[index], next[swap]] = [next[swap], next[index]];
+    onChange(next);
+  }
+
+  function addBlock(type: ContentBlock["type"]) {
+    const defaults: Record<string, ContentBlock> = {
+      heading: { type: "heading", level: 2, text: "New heading" },
+      paragraph: { type: "paragraph", text: "Write your content here…" },
+      image: { type: "image", src: "", alt: "", variant: "full" },
+      "image-gallery": { type: "image-gallery", images: [], variant: "grid-3" },
+      blockquote: { type: "blockquote", text: "Quote text", attribution: "" },
+      divider: { type: "divider", style: "line" },
+    };
+    onChange([...blocks, defaults[type] ?? { type: "paragraph", text: "" }]);
+  }
+
+  async function uploadImage(file: File, onUrl: (url: string) => void, idx: number, isGallery = false) {
+    if (isGallery) setUploadingGalleryIdx(idx);
+    else setUploadingIdx(idx);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "jbf");
+      const res = await fetcher("/api/admin/upload", { method: "POST", body: fd });
+      if (!res.ok) throw new Error("Upload failed");
+      const json = await res.json();
+      onUrl(json.url);
+    } finally {
+      if (isGallery) setUploadingGalleryIdx(null);
+      else setUploadingIdx(null);
+    }
+  }
+
+  return (
+    <div className="mt-6">
+      <label className="mb-2 block text-sm font-medium">Content Blocks</label>
+
+      {blocks.length === 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">No blocks yet. Add one below.</p>
+      )}
+
+      <div className="space-y-3">
+        {blocks.map((block, i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-border bg-muted/30 p-4"
+          >
+            {/* Block header */}
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {block.type.replace("-", " ")}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => move(i, -1)}
+                  disabled={i === 0}
+                  className="rounded p-1 hover:bg-muted disabled:opacity-30"
+                >
+                  <ArrowUp size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => move(i, 1)}
+                  disabled={i === blocks.length - 1}
+                  className="rounded p-1 hover:bg-muted disabled:opacity-30"
+                >
+                  <ArrowDown size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove(i)}
+                  className="rounded p-1 text-destructive hover:bg-destructive/10"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+
+            {/* Block fields */}
+            {block.type === "heading" && (
+              <div className="flex gap-2">
+                <select
+                  className={ic + " w-20 shrink-0"}
+                  value={block.level}
+                  onChange={(e) => update(i, { level: Number(e.target.value) as 1 | 2 | 3 })}
+                >
+                  <option value={1}>H1</option>
+                  <option value={2}>H2</option>
+                  <option value={3}>H3</option>
+                </select>
+                <input
+                  className={ic}
+                  value={block.text}
+                  onChange={(e) => update(i, { text: e.target.value })}
+                  placeholder="Heading text"
+                />
+              </div>
+            )}
+
+            {block.type === "paragraph" && (
+              <textarea
+                className={ic}
+                rows={3}
+                value={block.text}
+                onChange={(e) => update(i, { text: e.target.value })}
+                placeholder="Paragraph text"
+              />
+            )}
+
+            {block.type === "blockquote" && (
+              <div className="space-y-2">
+                <textarea
+                  className={ic}
+                  rows={2}
+                  value={block.text}
+                  onChange={(e) => update(i, { text: e.target.value })}
+                  placeholder="Quote text"
+                />
+                <input
+                  className={ic}
+                  value={block.attribution ?? ""}
+                  onChange={(e) => update(i, { attribution: e.target.value })}
+                  placeholder="Attribution (optional)"
+                />
+              </div>
+            )}
+
+            {block.type === "divider" && (
+              <select
+                className={ic + " w-40"}
+                value={block.style ?? "line"}
+                onChange={(e) => update(i, { style: e.target.value as "line" | "dots" | "gradient" })}
+              >
+                <option value="line">Line</option>
+                <option value="dots">Dots</option>
+                <option value="gradient">Gradient</option>
+              </select>
+            )}
+
+            {block.type === "image" && (
+              <div className="space-y-2">
+                {/* Preview */}
+                {block.src && (
+                  <div className="relative h-36 w-full overflow-hidden rounded-lg border border-border bg-muted">
+                    <Image
+                      src={block.src}
+                      alt={block.alt || "preview"}
+                      fill
+                      sizes="100vw"
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                )}
+                {/* URL + Upload */}
+                <div className="flex gap-2">
+                  <input
+                    className={ic + " flex-1"}
+                    value={block.src}
+                    onChange={(e) => update(i, { src: e.target.value })}
+                    placeholder="Image URL or upload →"
+                  />
+                  <input
+                    ref={(el) => { fileRefs.current[`img-${i}`] = el; }}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) uploadImage(file, (url) => update(i, { src: url }), i);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileRefs.current[`img-${i}`]?.click()}
+                    disabled={uploadingIdx === i}
+                    className="flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-2 text-xs font-medium hover:bg-muted/80 disabled:opacity-50"
+                  >
+                    {uploadingIdx === i ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+                    Upload
+                  </button>
+                </div>
+                <input
+                  className={ic}
+                  value={block.alt}
+                  onChange={(e) => update(i, { alt: e.target.value })}
+                  placeholder="Alt text (describe the image)"
+                />
+                <input
+                  className={ic}
+                  value={block.caption ?? ""}
+                  onChange={(e) => update(i, { caption: e.target.value })}
+                  placeholder="Caption (optional)"
+                />
+              </div>
+            )}
+
+            {block.type === "image-gallery" && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Layout:</span>
+                  <select
+                    className={ic + " w-32"}
+                    value={block.variant ?? "grid-3"}
+                    onChange={(e) => update(i, { variant: e.target.value as ImageGalleryBlock["variant"] })}
+                  >
+                    <option value="grid-2">2 columns</option>
+                    <option value="grid-3">3 columns</option>
+                    <option value="carousel">Carousel</option>
+                  </select>
+                </div>
+
+                {/* Existing images */}
+                {block.images.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {block.images.map((img, j) => (
+                      <div key={j} className="relative group">
+                        <div className="relative h-20 w-full overflow-hidden rounded-lg border border-border bg-muted">
+                          <Image
+                            src={img.src}
+                            alt={img.alt}
+                            fill
+                            sizes="200px"
+                            className="object-cover"
+                            unoptimized
+                          />
+                        </div>
+                        <input
+                          className={ic + " mt-1 text-xs"}
+                          value={img.alt}
+                          onChange={(e) => {
+                            const imgs = [...block.images];
+                            imgs[j] = { ...imgs[j], alt: e.target.value };
+                            update(i, { images: imgs });
+                          }}
+                          placeholder="Alt text"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            update(i, { images: block.images.filter((_, k) => k !== j) });
+                          }}
+                          className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white hover:bg-black/80"
+                        >
+                          <X size={10} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Add image to gallery */}
+                <div className="flex gap-2">
+                  <input
+                    ref={(el) => { fileRefs.current[`gallery-${i}`] = el; }}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      for (const file of files) {
+                        await uploadImage(
+                          file,
+                          (url) => {
+                            update(i, {
+                              images: [
+                                ...block.images,
+                                { src: url, alt: file.name.replace(/\.[^.]+$/, "") },
+                              ],
+                            });
+                          },
+                          i,
+                          true
+                        );
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileRefs.current[`gallery-${i}`]?.click()}
+                    disabled={uploadingGalleryIdx === i}
+                    className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-2 text-xs text-muted-foreground hover:border-accent hover:text-accent disabled:opacity-50"
+                  >
+                    {uploadingGalleryIdx === i ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <Upload size={12} />
+                    )}
+                    {uploadingGalleryIdx === i ? "Uploading…" : "Add images to gallery"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Add block buttons */}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {[
+          { type: "heading" as const, icon: <Type size={12} />, label: "Heading" },
+          { type: "paragraph" as const, icon: <AlignLeft size={12} />, label: "Paragraph" },
+          { type: "image" as const, icon: <ImageIcon size={12} />, label: "Image" },
+          { type: "image-gallery" as const, icon: <Images size={12} />, label: "Gallery" },
+          { type: "blockquote" as const, icon: <Quote size={12} />, label: "Quote" },
+          { type: "divider" as const, icon: <Minus size={12} />, label: "Divider" },
+        ].map(({ type, icon, label }) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => addBlock(type)}
+            className="flex items-center gap-1 rounded-lg border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground hover:border-accent hover:text-accent"
+          >
+            {icon}
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Form Component ──────────────────────────────────────────────────────
+
+export default function InitiativeForm({ initialData, initiativeId, mode }: InitiativeFormProps) {
+  const router = useRouter();
+  const fetcher = useAdminFetch();
+
+  const emptyForm: InitiativeFormData = {
+    slug: "",
+    name: "",
+    tagline: "",
+    summary: "",
+    status: "UPCOMING",
+    heroImage: "",
+    stats: [],
+    content: [],
+    partners: [],
+    progressCurrent: null,
+    progressGoal: null,
+    progressLabel: "",
+    order: 0,
+  };
+
+  const [form, setForm] = useState<InitiativeFormData>(initialData || emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  // Stats helpers
+  const [statLabel, setStatLabel] = useState("");
+  const [statValue, setStatValue] = useState("");
+
+  // Partner helpers
+  const [partnerName, setPartnerName] = useState("");
+
+  // Hero image upload
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleHeroImageUpload(file: File) {
+    setUploading(true);
+    setUploadError("");
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      data.append("folder", "jbf");
+      const res = await fetcher("/api/admin/upload", { method: "POST", body: data });
+      if (!res.ok) throw new Error("Upload failed");
+      const json = await res.json();
+      setForm((prev) => ({ ...prev, heroImage: json.url }));
+    } catch {
+      setUploadError("Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function addStat() {
+    if (statLabel && statValue) {
+      setForm({ ...form, stats: [...form.stats, { label: statLabel, value: statValue }] });
+      setStatLabel("");
+      setStatValue("");
+    }
+  }
+
+  function removeStat(index: number) {
+    setForm({ ...form, stats: form.stats.filter((_, i) => i !== index) });
+  }
+
+  function addPartner() {
+    if (partnerName) {
+      setForm({ ...form, partners: [...form.partners, { name: partnerName }] });
+      setPartnerName("");
+    }
+  }
+
+  function removePartner(index: number) {
+    setForm({ ...form, partners: form.partners.filter((_, i) => i !== index) });
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    setSaveError("");
+    try {
+      const body = {
+        ...form,
+        heroImage: form.heroImage || null,
+        progressLabel: form.progressLabel || null,
+      };
+
+      const url = mode === "edit" && initiativeId
+        ? `/api/admin/initiatives/${initiativeId}`
+        : "/api/admin/initiatives";
+      const method = mode === "edit" ? "PUT" : "POST";
+
+      const res = await fetcher(url, { method, body: JSON.stringify(body) });
+
+      if (res.ok) {
+        router.push("/admin/initiatives");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        const details = Array.isArray(err.details)
+          ? err.details.map((d: { field: string; message: string }) => `${d.field}: ${d.message}`).join("; ")
+          : "";
+        setSaveError([err.error || `Save failed (${res.status})`, details].filter(Boolean).join(" — "));
+      }
+    } catch (e) {
+      console.error("Save failed:", e);
+      setSaveError("Save failed. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        {/* Header */}
+        <div className="mb-6 flex items-center gap-4">
+          <button
+            onClick={() => router.push("/admin/initiatives")}
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft size={16} />
+            Back to Initiatives
+          </button>
+        </div>
+
+        <h1 className="mb-8 text-3xl font-bold">
+          {mode === "edit" ? "Edit Initiative" : "New Initiative"}
+        </h1>
+
+        {/* Form */}
+        <div className="rounded-xl border border-border bg-card p-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium">Name *</label>
+              <input
+                className={ic}
+                value={form.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setForm({
+                    ...form,
+                    name,
+                    // Auto-fill slug only for new initiatives
+                    slug: mode === "create" && !form.slug
+                      ? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
+                      : form.slug,
+                  });
+                }}
+                placeholder="e.g. BLOOM"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Slug *</label>
+              <input
+                className={ic}
+                value={form.slug}
+                onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                placeholder="e.g. bloom"
+                disabled={mode === "edit"}
+              />
+              {mode === "edit" && (
+                <p className="mt-1 text-xs text-muted-foreground">Slug cannot be changed after creation</p>
+              )}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium">Tagline *</label>
+              <input
+                className={ic}
+                value={form.tagline}
+                onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                placeholder="e.g. Upgrading Minds. Shaping Futures."
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium">Summary *</label>
+              <textarea
+                className={ic}
+                rows={3}
+                value={form.summary}
+                onChange={(e) => setForm({ ...form, summary: e.target.value })}
+                placeholder="Short description for index cards"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Status</label>
+              <select
+                className={ic}
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value as InitiativeFormData["status"] })}
+              >
+                <option value="ACTIVE">Active</option>
+                <option value="FUNDRAISING">Fundraising</option>
+                <option value="UPCOMING">Upcoming</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">Order</label>
+              <input
+                type="number"
+                className={ic}
+                value={form.order}
+                onChange={(e) => setForm({ ...form, order: parseInt(e.target.value) || 0 })}
+              />
+            </div>
+
+            {/* Hero Image */}
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium">Hero Image</label>
+              {form.heroImage && (
+                <div className="relative mb-2 h-40 w-full overflow-hidden rounded-lg border border-border bg-muted">
+                  <Image
+                    src={form.heroImage}
+                    alt="Hero preview"
+                    fill
+                    sizes="100vw"
+                    className="object-cover"
+                    unoptimized
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, heroImage: "" })}
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <input
+                  className={ic + " flex-1"}
+                  value={form.heroImage}
+                  onChange={(e) => setForm({ ...form, heroImage: e.target.value })}
+                  placeholder="Paste a URL or upload an image →"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleHeroImageUpload(file);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex shrink-0 items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium hover:bg-muted/80 disabled:opacity-50"
+                >
+                  {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                  {uploading ? "Uploading…" : "Upload"}
+                </button>
+              </div>
+              {uploadError && <p className="mt-1 text-xs text-destructive">{uploadError}</p>}
+            </div>
+          </div>
+
+          {/* Stats */}
+          <div className="mt-6">
+            <label className="mb-2 block text-sm font-medium">Stats</label>
+            {form.stats.length > 0 && (
+              <div className="mb-3 space-y-2">
+                {form.stats.map((stat, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-accent">{stat.value}</span>
+                    <span className="text-sm text-muted-foreground">{stat.label}</span>
+                    <button
+                      onClick={() => removeStat(i)}
+                      className="ml-auto text-destructive hover:underline text-xs"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input className={ic} value={statLabel} onChange={(e) => setStatLabel(e.target.value)} placeholder="Label (e.g. Students Reached)" />
+              <input className={ic} value={statValue} onChange={(e) => setStatValue(e.target.value)} placeholder="Value (e.g. 2,867)" />
+              <button onClick={addStat} className="shrink-0 rounded-lg bg-muted px-3 py-2 text-sm font-medium hover:bg-muted/80">Add</button>
+            </div>
+          </div>
+
+          {/* Partners */}
+          <div className="mt-6">
+            <label className="mb-2 block text-sm font-medium">Partners</label>
+            {form.partners.length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {form.partners.map((p, i) => (
+                  <span key={i} className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm">
+                    {p.name}
+                    <button onClick={() => removePartner(i)} className="ml-1 text-destructive hover:underline text-xs">×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input className={ic} value={partnerName} onChange={(e) => setPartnerName(e.target.value)} placeholder="Partner name" />
+              <button onClick={addPartner} className="shrink-0 rounded-lg bg-muted px-3 py-2 text-sm font-medium hover:bg-muted/80">Add</button>
+            </div>
+          </div>
+
+          {/* Progress (Fundraising only) */}
+          {form.status === "FUNDRAISING" && (
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-sm font-medium">Progress Current</label>
+                <input
+                  type="number"
+                  className={ic}
+                  value={form.progressCurrent ?? ""}
+                  onChange={(e) => setForm({ ...form, progressCurrent: e.target.value ? parseInt(e.target.value) : null })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium">Progress Goal</label>
+                <input
+                  type="number"
+                  className={ic}
+                  value={form.progressGoal ?? ""}
+                  onChange={(e) => setForm({ ...form, progressGoal: e.target.value ? parseInt(e.target.value) : null })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium">Progress Label</label>
+                <input
+                  className={ic}
+                  value={form.progressLabel ?? ""}
+                  onChange={(e) => setForm({ ...form, progressLabel: e.target.value })}
+                  placeholder="e.g. Raised so far"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Content Block Editor */}
+          <BlockEditor
+            blocks={form.content}
+            onChange={(blocks) => setForm((prev) => ({ ...prev, content: blocks }))}
+            fetcher={fetcher}
+          />
+
+          {saveError && (
+            <p className="mt-6 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              {saveError}
+            </p>
+          )}
+
+          <div className="mt-6 flex justify-end gap-3">
+            <button
+              onClick={() => router.push("/admin/initiatives")}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving || !form.name || !form.slug || !form.tagline}
+              className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground hover:bg-accent/90 disabled:opacity-50"
+            >
+              {saving && <Loader2 size={14} className="animate-spin" />}
+              {mode === "edit" ? "Update" : "Create"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

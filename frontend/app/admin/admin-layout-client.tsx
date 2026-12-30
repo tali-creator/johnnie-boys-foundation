@@ -120,8 +120,14 @@ export default function AdminLayout({
 function AdminShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLogin = pathname === "/admin/login";
+  
+  // Full-screen routes without sidebar
+  const isFullScreen = 
+    pathname === "/admin/login" ||
+    pathname.includes("/new") ||
+    pathname.includes("/edit");
 
-  if (isLogin) {
+  if (isFullScreen) {
     return <>{children}</>;
   }
 
