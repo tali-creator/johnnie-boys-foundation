@@ -283,6 +283,122 @@ export function BlockRenderer({ blocks }: { blocks: ContentBlock[] }) {
             );
           }
 
+          case "image-text-layout": {
+            const position = block.imagePosition || "left";
+            const imageWidth = block.imageWidth || "300px";
+            
+            return (
+              <div key={i} className="mt-8">
+                {/* Mobile: always stack vertically, Desktop: honor position */}
+                <div className="block md:hidden space-y-4">
+                  {/* Mobile layout: image always above text */}
+                  {block.imageSrc && (
+                    <div className="relative h-64 w-full overflow-hidden rounded-2xl">
+                      <Image
+                        src={block.imageSrc}
+                        alt={block.imageAlt}
+                        fill
+                        sizes="100vw"
+                        className="object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="text-base leading-8 text-muted-foreground whitespace-pre-wrap">
+                    {block.text}
+                  </div>
+                </div>
+
+                {/* Desktop layout: honor position setting */}
+                <div className="hidden md:block">
+                  {/* Above position */}
+                  {position === "above" && block.imageSrc && (
+                    <div className="mb-6">
+                      <div className="relative mx-auto h-96 w-full max-w-3xl overflow-hidden rounded-2xl">
+                        <Image
+                          src={block.imageSrc}
+                          alt={block.imageAlt}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 800px"
+                          className="object-cover"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Container with clearfix for float-based layouts */}
+                  <div className={position === "left" || position === "right" ? "overflow-auto" : ""}>
+                    {/* Left position with float */}
+                    {position === "left" && block.imageSrc && (
+                      <div
+                        className="mb-4 mr-6 overflow-hidden rounded-2xl"
+                        style={{
+                          float: "left",
+                          width: imageWidth,
+                          maxWidth: "50%",
+                        }}
+                      >
+                        <Image
+                          src={block.imageSrc}
+                          alt={block.imageAlt}
+                          width={600}
+                          height={450}
+                          className="w-full object-cover"
+                          sizes="400px"
+                        />
+                      </div>
+                    )}
+
+                    {/* Right position with float */}
+                    {position === "right" && block.imageSrc && (
+                      <div
+                        className="mb-4 ml-6 overflow-hidden rounded-2xl"
+                        style={{
+                          float: "right",
+                          width: imageWidth,
+                          maxWidth: "50%",
+                        }}
+                      >
+                        <Image
+                          src={block.imageSrc}
+                          alt={block.imageAlt}
+                          width={600}
+                          height={450}
+                          className="w-full object-cover"
+                          sizes="400px"
+                        />
+                      </div>
+                    )}
+
+                    {/* Text content - preserves whitespace and line breaks */}
+                    <div className="text-base leading-8 text-muted-foreground whitespace-pre-wrap">
+                      {block.text}
+                    </div>
+
+                    {/* Clearfix for floated images */}
+                    {(position === "left" || position === "right") && (
+                      <div className="clear-both" />
+                    )}
+                  </div>
+
+                  {/* Below position */}
+                  {position === "below" && block.imageSrc && (
+                    <div className="mt-6">
+                      <div className="relative mx-auto h-96 w-full max-w-3xl overflow-hidden rounded-2xl">
+                        <Image
+                          src={block.imageSrc}
+                          alt={block.imageAlt}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 800px"
+                          className="object-cover"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
           default:
             return null;
         }

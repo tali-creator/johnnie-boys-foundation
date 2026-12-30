@@ -83,6 +83,15 @@ export interface StatsHighlightBlock {
   variant?: "grid-2" | "grid-3" | "grid-4";
 }
 
+export interface ImageTextLayoutBlock {
+  type: "image-text-layout";
+  imageSrc: string;
+  imageAlt: string;
+  imagePosition: "left" | "right" | "above" | "below";
+  text: string;
+  imageWidth?: string; // e.g., "300px" or "40%"
+}
+
 export type ContentBlock =
   | HeadingBlock
   | ParagraphBlock
@@ -95,7 +104,8 @@ export type ContentBlock =
   | TwoColumnBlock
   | DividerBlock
   | SpacerBlock
-  | StatsHighlightBlock;
+  | StatsHighlightBlock
+  | ImageTextLayoutBlock;
 
 // ─── Block Metadata (for editor) ─────────────────────────────────────────────
 

@@ -16,6 +16,7 @@ import {
   Quote,
   Minus,
   ArrowLeft,
+  FileText,
 } from "lucide-react";
 import { useAdminFetch } from "@/lib/admin-auth";
 import type { ContentBlock, ImageBlock, ImageGalleryBlock } from "@/types/blocks";
@@ -85,6 +86,14 @@ function BlockEditor({
       "image-gallery": { type: "image-gallery", images: [], variant: "grid-3" },
       blockquote: { type: "blockquote", text: "Quote text", attribution: "" },
       divider: { type: "divider", style: "line" },
+      "image-text-layout": { 
+        type: "image-text-layout", 
+        imageSrc: "", 
+        imageAlt: "", 
+        imagePosition: "left",
+        text: "Write your text here. The text will flow around the image when positioned left or right.",
+        imageWidth: "300px"
+      },
     };
     onChange([...blocks, defaults[type] ?? { type: "paragraph", text: "" }]);
   }
@@ -370,6 +379,123 @@ function BlockEditor({
                 </div>
               </div>
             )}
+
+            {block.type === "image-text-layout" && (
+              <div className="space-y-3">
+                {/* Image Position Controls */}
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
+                    Image Position
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {["left", "right", "above", "below"].map((pos) => (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() => update(i, { imagePosition: pos as "left" | "right" | "above" | "below" })}
+                        className={`rounded-lg border px-3 py-2 text-xs font-medium capitalize transition-colors ${
+                          block.imagePosition === pos
+                            ? "border-accent bg-accent text-accent-foreground"
+                            : "border-border bg-background hover:border-accent/50"
+                        }`}
+                      >
+                        {pos}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Image Upload/URL */}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Image
+                  </label>
+                  {block.imageSrc && (
+                    <div className="relative mb-2 h-32 w-full overflow-hidden rounded-lg border border-border bg-muted">
+                      <Image
+                        src={block.imageSrc}
+                        alt={block.imageAlt || "preview"}
+                        fill
+                        sizes="100vw"
+                        className="object-cover"
+                        unoptimized
+                      />
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      className={ic + " flex-1"}
+                      value={block.imageSrc}
+                      onChange={(e) => update(i, { imageSrc: e.target.value })}
+                      placeholder="Image URL or upload →"
+                    />
+                    <input
+                      ref={(el) => { fileRefs.current[`img-text-${i}`] = el; }}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) uploadImage(file, (url) => update(i, { imageSrc: url }), i);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileRefs.current[`img-text-${i}`]?.click()}
+                      disabled={uploadingIdx === i}
+                      className="flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-2 text-xs font-medium hover:bg-muted/80 disabled:opacity-50"
+                    >
+                      {uploadingIdx === i ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+                      Upload
+                    </button>
+                  </div>
+                </div>
+
+                {/* Alt Text */}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Alt Text
+                  </label>
+                  <input
+                    className={ic}
+                    value={block.imageAlt}
+                    onChange={(e) => update(i, { imageAlt: e.target.value })}
+                    placeholder="Describe the image"
+                  />
+                </div>
+
+                {/* Image Width (for left/right positions) */}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Image Width (for left/right position)
+                  </label>
+                  <input
+                    className={ic}
+                    value={block.imageWidth || "300px"}
+                    onChange={(e) => update(i, { imageWidth: e.target.value })}
+                    placeholder="e.g., 300px, 40%, 20rem"
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Use px, %, rem, or any valid CSS width
+                  </p>
+                </div>
+
+                {/* Text Content */}
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Text Content
+                  </label>
+                  <textarea
+                    className={ic}
+                    rows={6}
+                    value={block.text}
+                    onChange={(e) => update(i, { text: e.target.value })}
+                    placeholder="Enter your text content here. The text will flow around the image when positioned left or right."
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -381,6 +507,7 @@ function BlockEditor({
           { type: "paragraph" as const, icon: <AlignLeft size={12} />, label: "Paragraph" },
           { type: "image" as const, icon: <ImageIcon size={12} />, label: "Image" },
           { type: "image-gallery" as const, icon: <Images size={12} />, label: "Gallery" },
+          { type: "image-text-layout" as const, icon: <FileText size={12} />, label: "Image + Text" },
           { type: "blockquote" as const, icon: <Quote size={12} />, label: "Quote" },
           { type: "divider" as const, icon: <Minus size={12} />, label: "Divider" },
         ].map(({ type, icon, label }) => (
@@ -647,24 +774,164 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
                   {/* Content Blocks Preview */}
                   {form.content.length > 0 && (
                     <div className="border-t border-border pt-4">
-                      <div className="mb-2 text-xs font-bold uppercase text-muted-foreground">
-                        Content ({form.content.length} blocks)
+                      <div className="mb-4 text-xs font-bold uppercase text-muted-foreground">
+                        Content Blocks
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-6">
                         {form.content.map((block, i) => (
-                          <div key={i} className="flex items-center gap-2 rounded bg-muted/50 px-2 py-1 text-xs">
-                            <span className="font-mono text-muted-foreground">
-                              {block.type}
-                            </span>
+                          <div key={i}>
                             {block.type === "heading" && (
-                              <span className="truncate text-muted-foreground">
-                                {block.text}
-                              </span>
+                              <>
+                                {block.level === 1 && <h1 className="text-2xl font-bold">{block.text}</h1>}
+                                {block.level === 2 && <h2 className="text-xl font-bold">{block.text}</h2>}
+                                {block.level === 3 && <h3 className="text-lg font-semibold">{block.text}</h3>}
+                              </>
                             )}
                             {block.type === "paragraph" && (
-                              <span className="truncate text-muted-foreground">
-                                {block.text.substring(0, 30)}...
-                              </span>
+                              <p className="text-sm leading-relaxed">{block.text}</p>
+                            )}
+                            {block.type === "image" && block.src && (
+                              <div>
+                                <div className="relative h-48 w-full overflow-hidden rounded-lg">
+                                  <Image
+                                    src={block.src}
+                                    alt={block.alt}
+                                    fill
+                                    sizes="600px"
+                                    className="object-cover"
+                                    unoptimized
+                                  />
+                                </div>
+                                {block.caption && (
+                                  <p className="mt-2 text-xs text-muted-foreground">{block.caption}</p>
+                                )}
+                              </div>
+                            )}
+                            {block.type === "image-text-layout" && (
+                              <div
+                                className={`${
+                                  block.imagePosition === "left" || block.imagePosition === "right"
+                                    ? "clearfix"
+                                    : ""
+                                }`}
+                              >
+                                {/* Above position */}
+                                {block.imagePosition === "above" && block.imageSrc && (
+                                  <div className="mb-4">
+                                    <div className="relative mx-auto h-64 w-full overflow-hidden rounded-lg">
+                                      <Image
+                                        src={block.imageSrc}
+                                        alt={block.imageAlt}
+                                        fill
+                                        sizes="600px"
+                                        className="object-cover"
+                                        unoptimized
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Left position with float */}
+                                {block.imagePosition === "left" && block.imageSrc && (
+                                  <div
+                                    className="mb-4 mr-4 overflow-hidden rounded-lg"
+                                    style={{
+                                      float: "left",
+                                      width: block.imageWidth || "300px",
+                                      maxWidth: "50%",
+                                    }}
+                                  >
+                                    <div className="relative aspect-[4/3] w-full">
+                                      <Image
+                                        src={block.imageSrc}
+                                        alt={block.imageAlt}
+                                        fill
+                                        sizes="400px"
+                                        className="object-cover"
+                                        unoptimized
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Right position with float */}
+                                {block.imagePosition === "right" && block.imageSrc && (
+                                  <div
+                                    className="mb-4 ml-4 overflow-hidden rounded-lg"
+                                    style={{
+                                      float: "right",
+                                      width: block.imageWidth || "300px",
+                                      maxWidth: "50%",
+                                    }}
+                                  >
+                                    <div className="relative aspect-[4/3] w-full">
+                                      <Image
+                                        src={block.imageSrc}
+                                        alt={block.imageAlt}
+                                        fill
+                                        sizes="400px"
+                                        className="object-cover"
+                                        unoptimized
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Text content */}
+                                <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                                  {block.text}
+                                </div>
+
+                                {/* Below position */}
+                                {block.imagePosition === "below" && block.imageSrc && (
+                                  <div className="mt-4">
+                                    <div className="relative mx-auto h-64 w-full overflow-hidden rounded-lg">
+                                      <Image
+                                        src={block.imageSrc}
+                                        alt={block.imageAlt}
+                                        fill
+                                        sizes="600px"
+                                        className="object-cover"
+                                        unoptimized
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Clearfix */}
+                                {(block.imagePosition === "left" || block.imagePosition === "right") && (
+                                  <div className="clear-both" />
+                                )}
+                              </div>
+                            )}
+                            {block.type === "blockquote" && (
+                              <blockquote className="border-l-4 border-accent pl-4 italic">
+                                <p className="text-sm">{block.text}</p>
+                                {block.attribution && (
+                                  <footer className="mt-2 text-xs text-muted-foreground">
+                                    — {block.attribution}
+                                  </footer>
+                                )}
+                              </blockquote>
+                            )}
+                            {block.type === "divider" && (
+                              <hr className="border-t border-border" />
+                            )}
+                            {block.type === "image-gallery" && block.images.length > 0 && (
+                              <div className="grid grid-cols-3 gap-2">
+                                {block.images.slice(0, 6).map((img, j) => (
+                                  <div key={j} className="relative aspect-square overflow-hidden rounded-lg">
+                                    <Image
+                                      src={img.src}
+                                      alt={img.alt}
+                                      fill
+                                      sizes="200px"
+                                      className="object-cover"
+                                      unoptimized
+                                    />
+                                  </div>
+                                ))}
+                              </div>
                             )}
                           </div>
                         ))}
