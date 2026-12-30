@@ -50,6 +50,13 @@ app.use(
       // Allow requests with no origin (mobile apps, curl, Render health checks)
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
+      
+      // Allow Vercel preview deployments (e.g., https://project-hash-username.vercel.app)
+      // Pattern matches: https://<anything>.vercel.app
+      if (origin.match(/^https:\/\/[a-z0-9-]+\.vercel\.app$/)) {
+        return callback(null, true);
+      }
+      
       const error = new Error(`CORS: origin ${origin} not allowed`) as Error & { statusCode?: number };
       error.statusCode = 403;
       callback(error);
