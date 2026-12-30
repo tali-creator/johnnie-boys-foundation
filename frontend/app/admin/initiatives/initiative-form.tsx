@@ -514,9 +514,9 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="mx-auto max-w-7xl px-4 py-8">
         {/* Header */}
-        <div className="mb-6 flex items-center gap-4">
+        <div className="mb-6 flex items-center justify-between">
           <button
             onClick={() => router.push("/admin/initiatives")}
             className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
@@ -524,14 +524,167 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
             <ArrowLeft size={16} />
             Back to Initiatives
           </button>
+          
+          <div className="flex gap-3">
+            <button
+              onClick={() => router.push("/admin/initiatives")}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving || !form.name || !form.slug || !form.tagline}
+              className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground hover:bg-accent/90 disabled:opacity-50"
+            >
+              {saving && <Loader2 size={14} className="animate-spin" />}
+              {mode === "edit" ? "Update" : "Create"}
+            </button>
+          </div>
         </div>
 
         <h1 className="mb-8 text-3xl font-bold">
           {mode === "edit" ? "Edit Initiative" : "New Initiative"}
         </h1>
 
-        {/* Form */}
-        <div className="rounded-xl border border-border bg-card p-6">
+        {/* Two Column Layout: Preview (left, 1 part) and Form (right, 2 parts) */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* Preview - Left Side (1/3 width) */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-8">
+              <div className="rounded-xl border border-border bg-white p-6">
+                <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                  Preview
+                </h2>
+                
+                {/* Hero Image */}
+                {form.heroImage && (
+                  <div className="relative mb-4 h-48 w-full overflow-hidden rounded-lg">
+                    <Image
+                      src={form.heroImage}
+                      alt={form.name || "Preview"}
+                      fill
+                      sizes="400px"
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                )}
+                
+                {/* Initiative Content */}
+                <div className="space-y-4">
+                  {form.status && (
+                    <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
+                      form.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" :
+                      form.status === "FUNDRAISING" ? "bg-amber-100 text-amber-700" :
+                      form.status === "UPCOMING" ? "bg-blue-100 text-blue-700" :
+                      "bg-gray-100 text-gray-600"
+                    }`}>
+                      {form.status}
+                    </span>
+                  )}
+                  
+                  {form.name && (
+                    <h1 className="font-serif text-2xl font-bold">{form.name}</h1>
+                  )}
+                  
+                  {form.tagline && (
+                    <p className="text-lg font-medium text-accent">{form.tagline}</p>
+                  )}
+                  
+                  {form.summary && (
+                    <p className="text-sm text-muted-foreground">{form.summary}</p>
+                  )}
+                  
+                  {/* Stats */}
+                  {form.stats.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
+                      {form.stats.map((stat, i) => (
+                        <div key={i} className="text-center">
+                          <div className="text-xl font-bold text-accent">{stat.value}</div>
+                          <div className="text-xs text-muted-foreground">{stat.label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Progress Bar (for fundraising) */}
+                  {form.status === "FUNDRAISING" && form.progressGoal && (
+                    <div className="border-t border-border pt-4">
+                      <div className="mb-2 flex justify-between text-sm">
+                        <span className="font-medium">{form.progressLabel || "Progress"}</span>
+                        <span className="text-muted-foreground">
+                          {form.progressCurrent || 0} / {form.progressGoal}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full bg-accent transition-all"
+                          style={{
+                            width: `${Math.min(100, ((form.progressCurrent || 0) / form.progressGoal) * 100)}%`
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Partners */}
+                  {form.partners.length > 0 && (
+                    <div className="border-t border-border pt-4">
+                      <div className="mb-2 text-xs font-bold uppercase text-muted-foreground">
+                        Partners
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {form.partners.map((p, i) => (
+                          <span key={i} className="rounded-full bg-muted px-2 py-1 text-xs">
+                            {p.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Content Blocks Preview */}
+                  {form.content.length > 0 && (
+                    <div className="border-t border-border pt-4">
+                      <div className="mb-2 text-xs font-bold uppercase text-muted-foreground">
+                        Content ({form.content.length} blocks)
+                      </div>
+                      <div className="space-y-2">
+                        {form.content.map((block, i) => (
+                          <div key={i} className="flex items-center gap-2 rounded bg-muted/50 px-2 py-1 text-xs">
+                            <span className="font-mono text-muted-foreground">
+                              {block.type}
+                            </span>
+                            {block.type === "heading" && (
+                              <span className="truncate text-muted-foreground">
+                                {block.text}
+                              </span>
+                            )}
+                            {block.type === "paragraph" && (
+                              <span className="truncate text-muted-foreground">
+                                {block.text.substring(0, 30)}...
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  {!form.name && !form.tagline && !form.summary && (
+                    <p className="text-center text-sm text-muted-foreground">
+                      Fill in the form to see preview
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Form - Right Side (2/3 width) */}
+          <div className="lg:col-span-2">
+            <div className="rounded-xl border border-border bg-card p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium">Name *</label>
@@ -751,22 +904,7 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
               {saveError}
             </p>
           )}
-
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              onClick={() => router.push("/admin/initiatives")}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving || !form.name || !form.slug || !form.tagline}
-              className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-accent-foreground hover:bg-accent/90 disabled:opacity-50"
-            >
-              {saving && <Loader2 size={14} className="animate-spin" />}
-              {mode === "edit" ? "Update" : "Create"}
-            </button>
+            </div>
           </div>
         </div>
       </div>
