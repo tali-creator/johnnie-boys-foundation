@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { useAdminFetch } from "@/lib/admin-auth";
 import type { ContentBlock, ImageBlock, ImageGalleryBlock } from "@/types/blocks";
+import { useToast } from "@/hooks/use-toast";
+import { ToastContainer } from "@/components/toast";
 
 const ic =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent";
@@ -531,6 +533,7 @@ function BlockEditor({
 export default function InitiativeForm({ initialData, initiativeId, mode }: InitiativeFormProps) {
   const router = useRouter();
   const fetcher = useAdminFetch();
+  const toast = useToast();
 
   const emptyForm: InitiativeFormData = {
     slug: "",
@@ -646,9 +649,80 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
       }
     } catch (e) {
       console.error("Auto-save failed:", e);
+      // Silent fail for auto-save, don't show toast
     } finally {
       setAutoSaving(false);
     }
+  }
+
+  function validateForm(): string[] {
+    const errors: string[] = [];
+    
+    // Required fields
+    if (!form.name.trim()) errors.push("Initiative name is required");
+    if (!form.slug.trim()) errors.push("Slug is required");
+    if (!form.tagline.trim()) errors.push("Tagline is required");
+    if (!form.summary.trim()) errors.push("Summary is required");
+    
+    // Slug format validation
+    if (form.slug && !/^[a-z0-9-]+$/.test(form.slug)) {
+      errors.push("Slug can only contain lowercase letters, numbers, and hyphens");
+    }
+    
+    // Hero image validation (warning only if missing)
+    if (!form.heroImage.trim()) {
+      errors.push("Hero image is recommended but not required");
+    }
+    
+    // Fundraising validation
+    if (form.status === "FUNDRAISING") {
+      if (!form.progressGoal || form.progressGoal <= 0) {
+        errors.push("Fundraising initiatives must have a progress goal greater than 0");
+      }
+      if (form.progressCurrent !== null && form.progressCurrent < 0) {
+        errors.push("Progress current cannot be negative");
+      }
+    }
+    
+    // Content validation
+    form.content.forEach((block, i) => {
+      if (block.type === "heading" && !block.text.trim()) {
+        errors.push(`Content block ${i + 1}: Heading text is empty`);
+      }
+      if (block.type === "paragraph" && !block.text.trim()) {
+        errors.push(`Content block ${i + 1}: Paragraph text is empty`);
+      }
+      if (block.type === "image" && !block.src.trim()) {
+        errors.push(`Content block ${i + 1}: Image source is missing`);
+      }
+      if (block.type === "image" && !block.alt.trim()) {
+        errors.push(`Content block ${i + 1}: Image alt text is required for accessibility`);
+      }
+      if (block.type === "image-gallery" && block.images.length === 0) {
+        errors.push(`Content block ${i + 1}: Gallery has no images`);
+      }
+      if (block.type === "image-gallery") {
+        block.images.forEach((img, j) => {
+          if (!img.alt.trim()) {
+            errors.push(`Content block ${i + 1}, Image ${j + 1}: Alt text is required for accessibility`);
+          }
+        });
+      }
+      if (block.type === "image-text-layout" && !block.imageSrc.trim()) {
+        errors.push(`Content block ${i + 1}: Image source is missing`);
+      }
+      if (block.type === "image-text-layout" && !block.imageAlt.trim()) {
+        errors.push(`Content block ${i + 1}: Image alt text is required for accessibility`);
+      }
+      if (block.type === "image-text-layout" && !block.text.trim()) {
+        errors.push(`Content block ${i + 1}: Text content is empty`);
+      }
+      if (block.type === "blockquote" && !block.text.trim()) {
+        errors.push(`Content block ${i + 1}: Quote text is empty`);
+      }
+    });
+    
+    return errors;
   }
 
   async function handleHeroImageUpload(file: File) {
@@ -662,8 +736,11 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
       if (!res.ok) throw new Error("Upload failed");
       const json = await res.json();
       setForm((prev) => ({ ...prev, heroImage: json.url }));
+      toast.success("Image uploaded successfully!", 3000);
     } catch {
-      setUploadError("Upload failed. Please try again.");
+      const errorMsg = "Upload failed. Please try again.";
+      setUploadError(errorMsg);
+      toast.error(errorMsg, 5000);
     } finally {
       setUploading(false);
     }
@@ -693,6 +770,17 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
   }
 
   async function handleSave() {
+    // Validate form first
+    const errors = validateForm();
+    
+    // Show validation errors
+    if (errors.length > 0) {
+      errors.forEach(error => {
+        toast.error(error, 7000);
+      });
+      return;
+    }
+    
     setSaving(true);
     setSaveError("");
     try {
@@ -712,17 +800,33 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
       if (res.ok) {
         // Clear localStorage draft on successful save
         localStorage.removeItem(DRAFT_KEY);
-        router.push("/admin/initiatives");
+        
+        // Show success message
+        toast.success(
+          mode === "edit" 
+            ? "Initiative updated successfully!" 
+            : "Initiative published successfully!",
+          3000
+        );
+        
+        // Navigate after short delay to show success message
+        setTimeout(() => {
+          router.push("/admin/initiatives");
+        }, 1000);
       } else {
         const err = await res.json().catch(() => ({}));
         const details = Array.isArray(err.details)
           ? err.details.map((d: { field: string; message: string }) => `${d.field}: ${d.message}`).join("; ")
           : "";
-        setSaveError([err.error || `Save failed (${res.status})`, details].filter(Boolean).join(" — "));
+        const errorMsg = [err.error || `Save failed (${res.status})`, details].filter(Boolean).join(" — ");
+        setSaveError(errorMsg);
+        toast.error(errorMsg, 8000);
       }
     } catch (e) {
       console.error("Save failed:", e);
-      setSaveError("Save failed. Check your connection and try again.");
+      const errorMsg = "Save failed. Check your connection and try again.";
+      setSaveError(errorMsg);
+      toast.error(errorMsg, 8000);
     } finally {
       setSaving(false);
     }
@@ -730,6 +834,9 @@ export default function InitiativeForm({ initialData, initiativeId, mode }: Init
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Toast Container */}
+      <ToastContainer toasts={toast.toasts} onClose={toast.closeToast} />
+      
       <div className="mx-auto max-w-7xl px-4 py-8">
         {/* Header */}
         <div className="mb-6 flex items-center justify-between">
