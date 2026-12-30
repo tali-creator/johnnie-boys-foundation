@@ -8,8 +8,18 @@ export async function submitVolunteer(
   res: Response
 ): Promise<void> {
   try {
+    const { name, email, phone, areaOfInterest, availability, message } = res.locals.validated;
+    
     const application = await prisma.volunteerApplication.create({
-      data: res.locals.validated,
+      data: {
+        name,
+        email,
+        phone,
+        areaOfInterest,
+        availability,
+        message,
+        status: "NEW",
+      },
     });
 
     res.status(201).json({

@@ -20,7 +20,7 @@ export async function uploadFile(req: Request, res: Response): Promise<void> {
     });
   } catch (error) {
     console.error("Upload error:", error);
-    res.status(500).json({ error: "Failed to upload file" });
+    res.status(400).json({ error: "Failed to upload file" });
   }
 }
 
@@ -38,6 +38,6 @@ export async function deleteFile(req: Request, res: Response): Promise<void> {
     res.json({ message: "File deleted" });
   } catch (error) {
     console.error("Delete error:", error);
-    res.status(500).json({ error: "Failed to delete file" });
+    res.status(400).json({ error: "Failed to delete file" });
   }
 }

@@ -12,7 +12,15 @@ async function main() {
 
   // ─── Admin ────────────────────────────────────────────────────────────────
   const adminEmail = process.env.ADMIN_EMAIL || "admin@johnnieboysfoundation.org";
-  const adminPassword = process.env.ADMIN_PASSWORD || "change-this-password";
+  const adminPassword = process.env.ADMIN_PASSWORD;
+
+  if (!adminPassword) {
+    throw new Error("❌ ADMIN_PASSWORD environment variable is required for seeding. Please set a secure password.");
+  }
+
+  if (adminPassword.length < 12) {
+    throw new Error("❌ ADMIN_PASSWORD must be at least 12 characters long.");
+  }
 
   await prisma.admin.upsert({
     where: { email: adminEmail },

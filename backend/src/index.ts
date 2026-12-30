@@ -50,7 +50,9 @@ app.use(
       // Allow requests with no origin (mobile apps, curl, Render health checks)
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      callback(new Error(`CORS: origin ${origin} not allowed`));
+      const error = new Error(`CORS: origin ${origin} not allowed`) as Error & { statusCode?: number };
+      error.statusCode = 403;
+      callback(error);
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],

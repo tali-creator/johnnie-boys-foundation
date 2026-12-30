@@ -8,8 +8,18 @@ export async function submitEnrollment(
   res: Response
 ): Promise<void> {
   try {
+    const { boyName, guardianName, guardianContact, age, programInterest, message } = res.locals.validated;
+    
     const enrollment = await prisma.enrollmentRequest.create({
-      data: res.locals.validated,
+      data: {
+        boyName,
+        guardianName,
+        guardianContact,
+        age,
+        programInterest,
+        message,
+        status: "NEW",
+      },
     });
 
     res.status(201).json({

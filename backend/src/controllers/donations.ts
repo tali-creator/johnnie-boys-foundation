@@ -28,7 +28,10 @@ export async function initializeDonation(
       },
     });
 
-    const callbackUrl = `${process.env.FRONTEND_URL}/donate/verify?reference=${reference}`;
+    // Use first URL from comma-separated FRONTEND_URL
+    const frontendUrls = (process.env.FRONTEND_URL || "http://localhost:3000").split(",");
+    const frontendUrl = frontendUrls[0].trim();
+    const callbackUrl = `${frontendUrl}/donate/success?reference=${reference}`;
 
     const paystackResponse = await initializePayment({
       email,
@@ -62,16 +65,33 @@ export async function verifyDonation(
 
     const paystackResponse = await verifyPayment(reference);
 
+    // Map all Paystack status values correctly
     if (paystackResponse.data.status === "success") {
       const donation = await prisma.donation.update({
         where: { paystackReference: reference },
         data: {
           status: "SUCCESS",
-          metadata: paystackResponse.data as any,
+          // Store only safe metadata - no card or customer details
+          metadata: {
+            channel: paystackResponse.data.channel,
+            amount: paystackResponse.data.amount,
+            currency: paystackResponse.data.currency,
+            paid_at: paystackResponse.data.paid_at,
+          } as any,
         },
       });
 
-      res.json({ status: "success", donation });
+      res.json({ status: "success", donation: {
+        id: donation.id,
+        donorName: donation.donorName,
+        amount: donation.amount,
+        currency: donation.currency,
+        status: donation.status,
+        createdAt: donation.createdAt,
+      } });
+    } else if (paystackResponse.data.status === "ongoing" || paystackResponse.data.status === "pending") {
+      // Don't mark as FAILED if payment is still in progress
+      res.json({ status: "pending" });
     } else {
       await prisma.donation.update({
         where: { paystackReference: reference },

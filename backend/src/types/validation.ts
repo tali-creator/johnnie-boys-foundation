@@ -138,7 +138,7 @@ export const statusUpdateSchema = z.object({
 });
 
 export const settingsSchema = z.record(
-  z.string().min(1).max(100),
+  z.string().min(1).max(100).regex(/^[a-zA-Z0-9_]+$/, "Setting keys must be alphanumeric with underscores only"),
   z.string().max(10_000)
 );
 
