@@ -15,30 +15,25 @@ export default function EditInitiativePage({ params }: { params: Promise<{ id: s
   useEffect(() => {
     async function loadInitiative() {
       try {
-        // First get the initiative by ID to get the slug
-        const idRes = await fetcher(`/api/admin/initiatives/${resolvedParams.id}`);
-        if (!idRes.ok) throw new Error("Failed to load initiative");
-        const data = await idRes.json();
-        
-        // Then fetch by slug to get the full content
-        const slugRes = await fetcher(`/api/initiatives/${data.slug}`);
-        if (!slugRes.ok) throw new Error("Failed to load full initiative data");
-        const fullData = await slugRes.json();
+        // Use the admin endpoint that allows access to DRAFT initiatives
+        const res = await fetcher(`/api/initiatives/admin/${resolvedParams.id}`);
+        if (!res.ok) throw new Error("Failed to load initiative");
+        const data = await res.json();
 
         setInitiative({
-          slug: fullData.slug,
-          name: fullData.name,
-          tagline: fullData.tagline,
-          summary: fullData.summary,
-          status: fullData.status,
-          heroImage: fullData.heroImage || "",
-          stats: fullData.stats || [],
-          content: fullData.content || [],
-          partners: fullData.partners || [],
-          progressCurrent: fullData.progressCurrent,
-          progressGoal: fullData.progressGoal,
-          progressLabel: fullData.progressLabel || "",
-          order: fullData.order,
+          slug: data.slug,
+          name: data.name,
+          tagline: data.tagline,
+          summary: data.summary,
+          status: data.status,
+          heroImage: data.heroImage || "",
+          stats: data.stats || [],
+          content: data.content || [],
+          partners: data.partners || [],
+          progressCurrent: data.progressCurrent,
+          progressGoal: data.progressGoal,
+          progressLabel: data.progressLabel || "",
+          order: data.order,
         });
         setLoading(false);
       } catch (e) {

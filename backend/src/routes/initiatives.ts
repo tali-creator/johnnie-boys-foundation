@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   listInitiatives,
   getInitiativeBySlug,
+  getInitiativeById,
   createInitiative,
   updateInitiative,
   deleteInitiative,
@@ -17,6 +18,7 @@ router.get("/", listInitiatives);
 router.get("/:slug", getInitiativeBySlug);
 
 // Admin
+router.get("/admin/:id", authenticateAdmin, getInitiativeById);
 router.post(
   "/",
   authenticateAdmin,

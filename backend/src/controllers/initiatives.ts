@@ -54,6 +54,21 @@ export async function getInitiativeBySlug(req: Request, res: Response): Promise<
   }
 }
 
+export async function getInitiativeById(req: Request, res: Response): Promise<void> {
+  try {
+    const id = getParam(req, "id");
+    const initiative = await prisma.initiative.findUnique({ where: { id } });
+    if (!initiative) {
+      res.status(404).json({ error: "Initiative not found" });
+      return;
+    }
+    // Admin endpoint - allow access to DRAFT initiatives
+    res.json(initiative);
+  } catch (error) {
+    handlePrismaError(error, res, "Failed to fetch initiative");
+  }
+}
+
 export async function createInitiative(req: Request, res: Response): Promise<void> {
   try {
     const data = res.locals.validated as Prisma.InitiativeCreateInput;
